@@ -55,6 +55,7 @@ jobs:
 
       - name: Locate Clang
         run: |
+          find clang -maxdepth 4 | head -60
           CLANG_BIN="$(find clang -type d -name bin | head -n1)"
           test -x "$CLANG_BIN/clang"
           test -x "$CLANG_BIN/ld.lld"
