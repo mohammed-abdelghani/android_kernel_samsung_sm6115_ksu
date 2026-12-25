@@ -1,4 +1,5 @@
 /dts-v1/;
+/plugin/;
 
 / {
 	model = "Qualcomm Technologies, Inc. Bengal QRD";
