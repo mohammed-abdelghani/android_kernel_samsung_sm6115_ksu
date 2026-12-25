@@ -55,10 +55,12 @@ jobs:
 
       - name: Locate Clang
         run: |
-          find clang -maxdepth 4 | head -60
+          find clang -type d -name bin
           CLANG_BIN="$(find clang -type d -name bin | head -n1)"
-          test -x "$CLANG_BIN/clang"
-          test -x "$CLANG_BIN/ld.lld"
+          echo "CLANG_BIN=$CLANG_BIN"
+          ls "$CLANG_BIN" | head -60
+          test -x "$CLANG_BIN/clang" || { echo "missing clang in $CLANG_BIN"; exit 1; }
+          test -x "$CLANG_BIN/ld.lld" || { echo "missing ld.lld in $CLANG_BIN"; exit 1; }
           echo "$CLANG_BIN" >> "$GITHUB_PATH"
           "$CLANG_BIN/clang" --version | head -1
           "$CLANG_BIN/ld.lld" --version | head -1
