@@ -103,10 +103,11 @@ jobs:
           mkdir -p artifacts
           cp "$KBUILD_OUTPUT/arch/arm64/boot/Image" artifacts/ 2>/dev/null || true
           cp "$KBUILD_OUTPUT/arch/arm64/boot/Image.gz" artifacts/ 2>/dev/null || true
+          cp "$KBUILD_OUTPUT/arch/arm64/boot/Image.gz-dtb" artifacts/ 2>/dev/null || true
           cp "$KBUILD_OUTPUT/vmlinux" artifacts/ 2>/dev/null || true
           cp "$KBUILD_OUTPUT/System.map" artifacts/ 2>/dev/null || true
           cp "$KBUILD_OUTPUT/.config" artifacts/kernel.config
-          find "$KBUILD_OUTPUT/arch/arm64/boot/dts" -name "*.dtb" \
+          find "$KBUILD_OUTPUT/arch/arm64/boot/dts" \( -name "*.dtb" -o -name "*.dtbo" \) \
             -exec cp {} artifacts/ \; 2>/dev/null || true
           find "$KBUILD_OUTPUT" -name "*.ko" | while read -r f; do
             rel="${f#$KBUILD_OUTPUT/}"
