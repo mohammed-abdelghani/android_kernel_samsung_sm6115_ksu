@@ -17,11 +17,12 @@ jobs:
     timeout-minutes: 360
 
     env:
-      TOOLCHAIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/aarch64--glibc--stable-2020.08-1.tar.bz2
-      TOOLCHAIN_DIR: ${{ github.workspace }}/toolchain
+      CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master/clang-r416183b.tar.gz
+      TOOLCHAIN_DIR: ${{ github.workspace }}/clang
       DEFCONFIG: ${{ inputs.defconfig || 'vendor/bengal_defconfig' }}
       KBUILD_OUTPUT: ${{ github.workspace }}/out
-      CROSS_COMPILE: ${{ github.workspace }}/toolchain/bin/aarch64-buildroot-linux-gnu-
+      CROSS_COMPILE: aarch64-linux-gnu-
+      LLVM: "1"
 
     steps:
       - name: Checkout
@@ -34,50 +35,55 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison flex libssl-dev libelf-dev cpio kmod make gcc
+            bc bison flex libssl-dev libelf-dev cpio kmod make gcc \
+            binutils-aarch64-linux-gnu
 
-      - name: Cache toolchain
-        id: tc-cache
+      - name: Cache Clang toolchain
+        id: clang-cache
         uses: actions/cache@v4
         with:
-          path: toolchain
-          key: toolchain-aarch64-glibc-stable-2020.08-1
+          path: clang
+          key: clang-r416183b
 
-      - name: Download and extract toolchain
-        if: steps.tc-cache.outputs.cache-hit != 'true'
+      - name: Download and extract Clang
+        if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p toolchain
-          curl -fL "$TOOLCHAIN_URL" -o /tmp/toolchain.tar.bz2
-          tar -xjf /tmp/toolchain.tar.bz2 -C toolchain --strip-components=1
-          rm -f /tmp/toolchain.tar.bz2
+          mkdir -p clang
+          curl -fL "$CLANG_URL" -o /tmp/clang.tar.gz
+          tar -xzf /tmp/clang.tar.gz -C clang
+          rm -f /tmp/clang.tar.gz
 
-      - name: Verify toolchain
+      - name: Locate Clang
         run: |
-          "${CROSS_COMPILE}gcc" --version
+          CLANG_BIN="$(dirname "$(find clang -type f -name clang -path '*/bin/clang' | head -n1)")"
+          test -x "$CLANG_BIN/clang"
+          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+          "$CLANG_BIN/clang" --version | head -1
+          "$CLANG_BIN/ld.lld" --version | head -1
 
       - name: Cache kernel build output
         uses: actions/cache@v4
         with:
           path: out
-          key: kbuild-${{ github.sha }}
+          key: kbuild-clang-${{ github.sha }}
           restore-keys: |
-            kbuild-${{ github.ref_name }}-
-            kbuild-main-
+            kbuild-clang-${{ github.ref_name }}-
+            kbuild-clang-main-
 
       - name: Configure kernel
         run: |
-          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+          make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" "$DEFCONFIG"
-          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+          make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
           grep -E "CONFIG_KSU=|CONFIG_KSU_SYSCALL_TABLE_HOOK" \
             "$KBUILD_OUTPUT/.config" || true
 
       - name: Build kernel
         run: |
-          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+          make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" -j"$(nproc)" \
-            vmlinux modules dtbs
+            all
 
       - name: Package artifacts
         run: |
