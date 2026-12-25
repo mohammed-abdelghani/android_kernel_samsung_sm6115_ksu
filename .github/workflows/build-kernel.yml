@@ -81,8 +81,9 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" "$DEFCONFIG"
           make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
-          grep -E "CONFIG_KSU=|CONFIG_KSU_SYSCALL_TABLE_HOOK" \
-            "$KBUILD_OUTPUT/.config" || true
+          grep -q "^CONFIG_KSU=y$" "$KBUILD_OUTPUT/.config"
+          grep -q "^CONFIG_KSU_SYSCALL_TABLE_HOOK=y$" \
+            "$KBUILD_OUTPUT/.config"
 
       - name: Build kernel
         run: |
@@ -155,11 +156,27 @@ jobs:
       - name: Repack boot image with new kernel
         run: |
           set -e
-          # Match the compression format of the original kernel payload.
+          # Refuse to continue if the original kernel payload has an
+          # appended dtb (FDT magic d00dfeed) - our Image has none and
+          # the dtb would be silently lost.
+          if grep -qob $'\xd0\x0d\xfe\xed' orig/kernel; then
+            OFF="$(grep -ob $'\xd0\x0d\xfe\xed' orig/kernel | head -1 | cut -d: -f1)"
+            echo "ERROR: orig/kernel contains FDT magic d00dfeed at offset $OFF." >&2
+            echo "Our build produces no appended dtb; repacking would drop it." >&2
+            exit 1
+          fi
+          # Match the compression format of the original kernel payload:
+          # gzip (1f8b) -> Image.gz, raw arm64 Image (MZ) -> Image.
+          # Anything else (lz4, xz, lzma, zstd, ...) is unsupported.
           MAGIC="$(xxd -p -l2 orig/kernel)"
           case "$MAGIC" in
             1f8b) KERNEL_FILE="$PWD/kernel-out/Image.gz" ;;
-            *)    KERNEL_FILE="$PWD/kernel-out/Image" ;;
+            4d5a) KERNEL_FILE="$PWD/kernel-out/Image" ;;
+            *)
+              echo "ERROR: unsupported kernel payload format (magic $MAGIC)." >&2
+              echo "Expected gzip (1f8b) or raw Image (4d5a)." >&2
+              exit 1
+              ;;
           esac
           test -f "$KERNEL_FILE"
           echo "Using kernel: $KERNEL_FILE"
