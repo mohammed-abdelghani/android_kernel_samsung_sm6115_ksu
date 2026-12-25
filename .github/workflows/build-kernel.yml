@@ -49,9 +49,9 @@ jobs:
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p clang
-          curl -fL "$CLANG_URL" -o /tmp/clang.tar.gz
-          tar -xzf /tmp/clang.tar.gz -C clang
-          rm -f /tmp/clang.tar.gz
+          curl -fL "$CLANG_URL" -o /tmp/clang.tar.xz
+          tar -xf /tmp/clang.tar.xz -C clang
+          rm -f /tmp/clang.tar.xz
 
       - name: Locate Clang
         run: |
