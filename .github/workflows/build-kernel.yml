@@ -10,6 +10,10 @@ on:
         description: "Defconfig to build (e.g. vendor/bengal_defconfig)"
         required: false
         default: "vendor/bengal_defconfig"
+      boot_image_url:
+        description: "URL to the original LOS boot.img for repacking (leave empty to skip)"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -109,5 +113,66 @@ jobs:
         with:
           name: kernel-${{ github.sha }}
           path: kernel-artifacts.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
+  package-boot:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.boot_image_url != ''
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      BOOT_IMAGE_URL: ${{ inputs.boot_image_url }}
+
+    steps:
+      - name: Download kernel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-${{ github.sha }}
+
+      - name: Unpack kernel artifact
+        run: |
+          mkdir -p kernel-out
+          tar -xzf kernel-artifacts.tar.gz -C kernel-out
+          ls -lh kernel-out | head -20
+
+      - name: Download original boot image
+        run: curl -fL "$BOOT_IMAGE_URL" -o boot-orig.img
+
+      - name: Fetch mkbootimg tools
+        run: |
+          base="https://android.googlesource.com/platform/system/tools/mkbootimg/+/refs/heads/main"
+          curl -fsL "$base/mkbootimg.py?format=TEXT" | base64 -d > mkbootimg.py
+          curl -fsL "$base/unpack_bootimg.py?format=TEXT" | base64 -d > unpack_bootimg.py
+          chmod +x mkbootimg.py unpack_bootimg.py
+
+      - name: Unpack original boot image
+        run: |
+          python3 unpack_bootimg.py --boot_img boot-orig.img \
+            --out orig --format=mkbootimg > mkargs.txt
+          cat mkargs.txt
+
+      - name: Repack boot image with new kernel
+        run: |
+          set -e
+          # Match the compression format of the original kernel payload.
+          MAGIC="$(xxd -p -l2 orig/kernel)"
+          case "$MAGIC" in
+            1f8b) KERNEL_FILE="$PWD/kernel-out/Image.gz" ;;
+            *)    KERNEL_FILE="$PWD/kernel-out/Image" ;;
+          esac
+          test -f "$KERNEL_FILE"
+          echo "Using kernel: $KERNEL_FILE"
+          sed "s|--kernel orig/kernel|--kernel $KERNEL_FILE|" \
+            mkargs.txt > mkargs-new.txt
+          sh -c "python3 mkbootimg.py $(cat mkargs-new.txt) \
+            --output boot-new.img"
+          ls -lh boot-orig.img boot-new.img
+
+      - name: Upload repacked boot image
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-${{ github.sha }}
+          path: boot-new.img
           retention-days: 14
           if-no-files-found: error
