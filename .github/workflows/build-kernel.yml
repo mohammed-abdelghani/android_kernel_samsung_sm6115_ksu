@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       defconfig:
-        description: "Defconfig to build (e.g. vendor/bengal_defconfig)"
+        description: "Defconfig(s) to build, space separated (e.g. 'vendor/bengal-perf_defconfig vendor/gta4l-common.config')"
         required: false
-        default: "vendor/bengal_defconfig"
+        default: "vendor/bengal-perf_defconfig vendor/gta4l-common.config"
       boot_image_url:
         description: "URL to the original LOS boot.img for repacking (leave empty to skip)"
         required: false
@@ -23,7 +23,7 @@ jobs:
     env:
       CLANG_URL: https://github.com/llvm/llvm-project/releases/download/llvmorg-12.0.0/clang%2Bllvm-12.0.0-x86_64-linux-gnu-ubuntu-20.04.tar.xz
       TOOLCHAIN_DIR: ${{ github.workspace }}/clang
-      DEFCONFIG: ${{ inputs.defconfig || 'vendor/bengal_defconfig' }}
+      DEFCONFIG: ${{ inputs.defconfig || 'vendor/bengal-perf_defconfig vendor/gta4l-common.config' }}
       KBUILD_OUTPUT: ${{ github.workspace }}/out
       CROSS_COMPILE: aarch64-linux-gnu-
       LLVM: "1"
@@ -77,13 +77,20 @@ jobs:
 
       - name: Configure kernel
         run: |
+          # DEFCONFIG may hold multiple space-separated targets, e.g.
+          # a *_defconfig followed by a *.config merge fragment; expand
+          # unquoted so make sees each target.
           make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" "$DEFCONFIG"
+            CROSS_COMPILE="$CROSS_COMPILE" $DEFCONFIG
           make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
-          grep -q "^CONFIG_KSU=y$" "$KBUILD_OUTPUT/.config"
-          grep -q "^CONFIG_KSU_SYSCALL_TABLE_HOOK=y$" \
-            "$KBUILD_OUTPUT/.config"
+          for sym in CONFIG_DRV_SAMSUNG CONFIG_TOUCHSCREEN_HIMAX_COMMON \
+                     CONFIG_KSU CONFIG_KSU_SYSCALL_TABLE_HOOK; do
+            grep -q "^${sym}=y$" "$KBUILD_OUTPUT/.config" || {
+              echo "ERROR: $sym is not enabled in .config" >&2
+              exit 1
+            }
+          done
 
       - name: Build kernel
         run: |
