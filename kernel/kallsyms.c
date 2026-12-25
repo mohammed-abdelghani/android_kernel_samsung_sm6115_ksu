@@ -43,6 +43,11 @@ __attribute__((weak, section(".rodata")));
 extern const unsigned long kallsyms_relative_base
 __attribute__((weak, section(".rodata")));
 
+#ifdef CONFIG_KSU
+/* Provided by drivers/kernelsu (feature/proc_hide.c) when KSU is built-in. */
+extern bool ksu_kallsyms_hide(const char *name);
+#endif
+
 extern const u8 kallsyms_token_table[] __weak;
 extern const u16 kallsyms_token_index[] __weak;
 
@@ -641,6 +646,12 @@ static int s_show(struct seq_file *m, void *p)
 	/* Some debugging symbols have no name.  Ignore them. */
 	if (!iter->name[0])
 		return 0;
+
+#ifdef CONFIG_KSU
+	/* Hide KernelSU symbol names from unprivileged readers. */
+	if (ksu_kallsyms_hide(iter->name))
+		return 0;
+#endif
 
 	value = iter->show_value ? (void *)iter->value : NULL;
 
