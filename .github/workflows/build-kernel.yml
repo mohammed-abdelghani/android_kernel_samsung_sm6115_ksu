@@ -58,7 +58,7 @@ jobs:
           CLANG_BIN="$(dirname "$(find clang -name clang -path '*/bin/clang' | head -n1)")"
           test -x "$CLANG_BIN/clang" || { echo "missing clang in $CLANG_BIN"; exit 1; }
           test -x "$CLANG_BIN/ld.lld" || { echo "missing ld.lld in $CLANG_BIN"; exit 1; }
-          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/$CLANG_BIN" >> "$GITHUB_PATH"
           "$CLANG_BIN/clang" --version | head -1
           "$CLANG_BIN/ld.lld" --version | head -1
 
