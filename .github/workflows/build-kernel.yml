@@ -1,0 +1,106 @@
+name: build-kernel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: "Defconfig to build (e.g. vendor/bengal_defconfig)"
+        required: false
+        default: "vendor/bengal_defconfig"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    env:
+      TOOLCHAIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/aarch64--glibc--stable-2020.08-1.tar.bz2
+      TOOLCHAIN_DIR: ${{ github.workspace }}/toolchain
+      DEFCONFIG: ${{ inputs.defconfig || 'vendor/bengal_defconfig' }}
+      KBUILD_OUTPUT: ${{ github.workspace }}/out
+      CROSS_COMPILE: ${{ github.workspace }}/toolchain/bin/aarch64-linux-gnu-
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev cpio kmod make gcc
+
+      - name: Cache toolchain
+        id: tc-cache
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: toolchain-aarch64-glibc-stable-2020.08-1
+
+      - name: Download and extract toolchain
+        if: steps.tc-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p toolchain
+          curl -fL "$TOOLCHAIN_URL" -o /tmp/toolchain.tar.bz2
+          tar -xjf /tmp/toolchain.tar.bz2 -C toolchain --strip-components=1
+          rm -f /tmp/toolchain.tar.bz2
+
+      - name: Verify toolchain
+        run: |
+          "$CROSS_COMPILE"gcc --version | head -1
+
+      - name: Cache kernel build output
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: kbuild-${{ github.sha }}
+          restore-keys: |
+            kbuild-${{ github.ref_name }}-
+            kbuild-main-
+
+      - name: Configure kernel
+        run: |
+          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+            CROSS_COMPILE="$CROSS_COMPILE" "$DEFCONFIG"
+          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+            CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+          grep -E "CONFIG_KSU=|CONFIG_KSU_SYSCALL_TABLE_HOOK" \
+            "$KBUILD_OUTPUT/.config" || true
+
+      - name: Build kernel
+        run: |
+          make O="$KBUILD_OUTPUT" ARCH=arm64 \
+            CROSS_COMPILE="$CROSS_COMPILE" -j"$(nproc)" \
+            vmlinux modules dtbs
+
+      - name: Package artifacts
+        run: |
+          mkdir -p artifacts
+          cp "$KBUILD_OUTPUT/arch/arm64/boot/Image" artifacts/ 2>/dev/null || true
+          cp "$KBUILD_OUTPUT/arch/arm64/boot/Image.gz" artifacts/ 2>/dev/null || true
+          cp "$KBUILD_OUTPUT/vmlinux" artifacts/ 2>/dev/null || true
+          cp "$KBUILD_OUTPUT/System.map" artifacts/ 2>/dev/null || true
+          cp "$KBUILD_OUTPUT/.config" artifacts/kernel.config
+          find "$KBUILD_OUTPUT/arch/arm64/boot/dts" -name "*.dtb" \
+            -exec cp {} artifacts/ \; 2>/dev/null || true
+          find "$KBUILD_OUTPUT" -name "*.ko" | while read -r f; do
+            rel="${f#$KBUILD_OUTPUT/}"
+            mkdir -p "artifacts/modules/$(dirname "$rel")"
+            cp "$f" "artifacts/modules/$rel"
+          done
+          tar -czf kernel-artifacts.tar.gz -C artifacts .
+          ls -lh kernel-artifacts.tar.gz
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ github.sha }}
+          path: kernel-artifacts.tar.gz
+          retention-days: 14
+          if-no-files-found: error
