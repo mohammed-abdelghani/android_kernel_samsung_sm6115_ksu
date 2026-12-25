@@ -55,8 +55,9 @@ jobs:
 
       - name: Locate Clang
         run: |
-          CLANG_BIN="$(dirname "$(find clang -type f -name clang -path '*/bin/clang' | head -n1)")"
+          CLANG_BIN="$(find clang -type d -name bin | head -n1)"
           test -x "$CLANG_BIN/clang"
+          test -x "$CLANG_BIN/ld.lld"
           echo "$CLANG_BIN" >> "$GITHUB_PATH"
           "$CLANG_BIN/clang" --version | head -1
           "$CLANG_BIN/ld.lld" --version | head -1
