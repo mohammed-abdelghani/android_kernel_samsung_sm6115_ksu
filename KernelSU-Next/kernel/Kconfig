@@ -124,6 +124,14 @@ config KSU_SUSFS_SUS_MAP
 	depends on KSU_SUSFS
 	default y
 
+config KSU_SUSFS_PRIORITY_UID_FILTER
+	bool "Filter app uids from getpriority()"
+	depends on KSU_SUSFS
+	default n
+	help
+	  Hide selected app uids (10000-19999) from the getpriority()
+	  and ioprio syscalls so apps cannot enumerate other apps' uids.
+
 endmenu
 
 endmenu
