@@ -153,7 +153,10 @@ jobs:
           base="https://android.googlesource.com/platform/system/tools/mkbootimg/+/refs/heads/main"
           curl -fsL "$base/mkbootimg.py?format=TEXT" | base64 -d > mkbootimg.py
           curl -fsL "$base/unpack_bootimg.py?format=TEXT" | base64 -d > unpack_bootimg.py
-          chmod +x mkbootimg.py unpack_bootimg.py
+          mkdir -p gki
+          curl -fsL "$base/gki/generate_gki_certificate.py?format=TEXT" \
+            | base64 -d > gki/generate_gki_certificate.py
+          chmod +x mkbootimg.py unpack_bootimg.py gki/generate_gki_certificate.py
 
       - name: Unpack original boot image
         run: |
