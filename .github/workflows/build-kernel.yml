@@ -92,6 +92,17 @@ jobs:
             }
           done
 
+      - name: Diff .config against stock gta4l config
+        run: |
+          diff -u arch/arm64/configs/vendor/stock-gta4l-los20261227.config \
+            "$KBUILD_OUTPUT/.config" > config-diff.txt || true
+          echo "=== diff line count ==="
+          wc -l config-diff.txt
+          echo "=== diff summary (symbols only in one side) ==="
+          grep -E "^[+-]CONFIG_" config-diff.txt | sort | uniq -c | sort -rn | head -60
+          echo "=== subsys/sensor/rpc related diff ==="
+          grep -iE "adsp|cdsp|slpi|mdsp|sdsp|wdsp|fastrpc|remoteproc|remotecore|glink|smp2p|smsm|pil|subsys|ssr|qmi|sensor|mem_share|pdr|servreg|socinfo|notifier|hyp|tz" config-diff.txt || true
+
       - name: Build kernel
         run: |
           make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
@@ -116,6 +127,14 @@ jobs:
           done
           tar -czf kernel-artifacts.tar.gz -C artifacts .
           ls -lh kernel-artifacts.tar.gz
+
+      - name: Upload config diff
+        uses: actions/upload-artifact@v4
+        with:
+          name: config-diff-${{ github.sha }}
+          path: config-diff.txt
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
