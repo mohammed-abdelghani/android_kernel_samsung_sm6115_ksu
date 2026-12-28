@@ -9,6 +9,7 @@
 #include <linux/version.h>
 #include <linux/errno.h>
 #include <linux/fcntl.h>
+#include <linux/stat.h>
 #include <asm/ptrace.h>
 #if defined(__aarch64__)
 #include <asm/memory.h>
@@ -30,6 +31,13 @@
 #include "feature/sucompat.h"
 #include "feature/adb_root.h"
 #include "runtime/ksud.h"
+
+// init.rc injection support (normally provided by kprobes on sys_read and
+// a kretprobe on sys_fstat); replicated here for the syscall table hook.
+extern bool ksu_init_rc_hook;
+extern void ksu_handle_sys_read(unsigned int fd);
+extern void ksu_handle_newfstat_ret(unsigned int *fd,
+				    struct stat __user **statbuf_ptr);
 
 // The pt_regs-based syscall ABI (__arm64_sys_*/__x64_sys_*) exists since 4.17
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
@@ -213,6 +221,35 @@ static long ksu_sth_newfstatat(const struct pt_regs *regs)
 }
 #endif
 
+#ifdef __NR_read
+static long ksu_sth_read(const struct pt_regs *regs)
+{
+	unsigned int fd = (unsigned int)PT_REGS_PARM1(regs);
+
+	// Cheap gate: only the init process reading init.rc matters.
+	if (current->pid == 1 && ksu_init_rc_hook)
+		ksu_handle_sys_read(fd);
+
+	return ksu_sth_call_orig(__NR_read, regs);
+}
+#endif
+
+#ifdef __NR_fstat
+static long ksu_sth_fstat(const struct pt_regs *regs)
+{
+	long ret = ksu_sth_call_orig(__NR_fstat, regs);
+
+	if (ret == 0 && current->pid == 1 && ksu_init_rc_hook) {
+		unsigned int fd = (unsigned int)PT_REGS_PARM1(regs);
+		struct stat __user *statbuf =
+			(struct stat __user *)PT_REGS_PARM2(regs);
+		ksu_handle_newfstat_ret(&fd, &statbuf);
+	}
+
+	return ret;
+}
+#endif
+
 void __init ksu_syscall_table_hook_init(void)
 {
 	struct {
@@ -230,6 +267,12 @@ void __init ksu_syscall_table_hook_init(void)
 #endif
 #ifdef __NR_newfstatat
 		{ __NR_newfstatat, ksu_sth_newfstatat },
+#endif
+#ifdef __NR_read
+		{ __NR_read, ksu_sth_read },
+#endif
+#ifdef __NR_fstat
+		{ __NR_fstat, ksu_sth_fstat },
 #endif
 	};
 	int i, patched = 0;
