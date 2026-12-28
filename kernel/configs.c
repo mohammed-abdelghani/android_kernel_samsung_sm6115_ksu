@@ -29,6 +29,7 @@
 #include <linux/seq_file.h>
 #include <linux/init.h>
 #include <linux/uaccess.h>
+#include <linux/user_namespace.h>
 
 /**************************************************/
 /* the actual current config file                 */
@@ -74,12 +75,13 @@ static int __init ikconfig_init(void)
 	struct proc_dir_entry *entry;
 
 	/* create the current config file */
-	entry = proc_create("config.gz", S_IFREG | S_IRUSR, NULL,
+	entry = proc_create("config.gz", S_IFREG | S_IRUSR | S_IRGRP, NULL,
 			    &ikconfig_file_ops);
 	if (!entry)
 		return -ENOMEM;
 
 	proc_set_size(entry, kernel_config_data_size);
+	proc_set_user(entry, GLOBAL_ROOT_UID, make_kgid(&init_user_ns, 1000));
 
 	return 0;
 }
