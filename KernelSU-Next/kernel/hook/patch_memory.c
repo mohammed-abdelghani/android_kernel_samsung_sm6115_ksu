@@ -97,7 +97,18 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
 #else
     pud = pud_offset(pgd, addr);
 #endif
-    if (pud_none(*pud) || pud_bad(*pud))
+    if (pud_none(*pud))
+        goto fail;
+#if defined(pud_sect)
+    // Older kernels (e.g. 4.19) use pud_sect() instead of pud_leaf(); a
+    // section entry has PUD_TABLE_BIT clear, so it must be handled before
+    // the pud_bad() check below rejects it.
+    if (pud_sect(*pud)) {
+        pr_debug("Address 0x%lx maps to a PUD-level section\n", addr);
+        return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+    }
+#endif
+    if (pud_bad(*pud))
         goto fail;
     pr_debug("pud of 0x%lx p=0x%lx v=0x%lx", addr, (uintptr_t)pud,
              (uintptr_t)pud_val(*pud));
@@ -114,6 +125,11 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
 #if defined(pmd_leaf)
     if (pmd_leaf(*pmd)) {
         pr_debug("Address 0x%lx maps to a PMD-level huge page\n", addr);
+        return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+    }
+#elif defined(pmd_sect)
+    if (pmd_sect(*pmd)) {
+        pr_debug("Address 0x%lx maps to a PMD-level section\n", addr);
         return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
     }
 #endif
