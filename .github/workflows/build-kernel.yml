@@ -66,22 +66,11 @@ jobs:
           "$CLANG_BIN/clang" --version | head -1
           "$CLANG_BIN/ld.lld" --version | head -1
 
-      - name: Compute kernel build cache key
-        id: kbuild-key
-        run: |
-          # Key the out/ cache on the defconfig inputs' contents so it is
-          # stable across commits; restore-keys still allow falling back to
-          # the most recent kbuild cache when defconfigs change.
-          h="$(for f in $DEFCONFIG; do [ -f "$f" ] && sha256sum "$f"; done \
-            | sha256sum | cut -c1-16)"
-          echo "key=kbuild-$h-v1" >> "$GITHUB_OUTPUT"
-          echo "cache key: kbuild-$h-v1"
-
       - name: Cache kernel build output
         uses: actions/cache@v4
         with:
           path: out
-          key: ${{ steps.kbuild-key.outputs.key }}
+          key: kbuild-${{ github.sha }}
           restore-keys: |
             kbuild-
 
@@ -145,6 +134,21 @@ jobs:
           path: config-diff.txt
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Prune old kernel build caches
+        # actions/cache saves the fresh out/ snapshot in the post-job phase,
+        # after all steps. Deleting every existing kbuild-* entry here leaves
+        # exactly one cache: the one about to be saved from this build.
+        if: github.ref == 'refs/heads/main' && success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" \
+            --jq '.actions_caches[] | select(.key | startswith("kbuild-")) | .id' \
+          | while read -r id; do
+              echo "deleting cache $id"
+              gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" || true
+            done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
