@@ -918,6 +918,33 @@ static int ksu_execve_ksud_common(const char __user *filename_user,
 					NULL);
 }
 
+// Syscall-table-hook entry point: same handling as the execve kprobe
+// pre-handler, but taking the raw userspace filename/argv pointers.
+int ksu_handle_execveat_ksud_sth(const char __user *filename_user,
+				 const char __user *const __user *__argv)
+{
+	struct filename filename_in, *filename_p;
+	struct user_arg_ptr argv = { .ptr.native = __argv };
+	char path[32];
+	long len;
+
+	if (!ksu_execveat_hook)
+		return 0;
+
+	if (!filename_user)
+		return 0;
+
+	len = strncpy_from_user_nofault(path, filename_user, sizeof(path));
+	if (len <= 0)
+		return 0;
+	path[sizeof(path) - 1] = '\0';
+
+	filename_in.name = path;
+	filename_p = &filename_in;
+
+	return ksu_handle_execveat_ksud(NULL, &filename_p, &argv, NULL, NULL);
+}
+
 int __maybe_unused
 ksu_handle_execve_ksud(const char __user *filename_user,
 		       const char __user *const __user *__argv)
