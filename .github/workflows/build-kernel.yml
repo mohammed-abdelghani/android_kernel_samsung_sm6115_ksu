@@ -50,13 +50,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: clang
-          key: clang-llvm-12.0.0-ubuntu-20.04-v2
+          key: clang-llvm-12.0.0-ubuntu-20.04-v3
 
       - name: Download and extract Clang
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p clang
           curl -fL "$CLANG_URL" -o /tmp/clang.tar.xz
+          echo "a9ff205eb0b73ca7c86afc6432eed1c2d49133bd0d49e47b15be59bbf0dd292e  /tmp/clang.tar.xz" | sha256sum -c -
           tar -xf /tmp/clang.tar.xz -C clang
           rm -f /tmp/clang.tar.xz
 
@@ -188,7 +189,7 @@ jobs:
 
       - name: Fetch mkbootimg tools
         run: |
-          base="https://android.googlesource.com/platform/system/tools/mkbootimg/+/refs/heads/main"
+          base="https://android.googlesource.com/platform/system/tools/mkbootimg/+/d2bb0af5ba6d3198a3e99529c97eda1be0b5a093"
           curl -fsL "$base/mkbootimg.py?format=TEXT" | base64 -d > mkbootimg.py
           curl -fsL "$base/unpack_bootimg.py?format=TEXT" | base64 -d > unpack_bootimg.py
           mkdir -p gki
