@@ -306,7 +306,7 @@ CONFIG_KSU_SUSFS_ENABLE_LOG is not set
 CONFIG_LOCALVERSION="-perf"       # matches stock vermagic base
 # CONFIG_LOCALVERSION_AUTO is not set in the defconfig, but the merged
 # config enables it, so releases carry a -g<sha> suffix; harmless
-# because the vermagic check is skipped (see above)
+# because same_magic() ignores the localversion suffix (see above)
 ```
 
 `arch/arm64/configs/vendor/stock-gta4l-los20261227.config` is the

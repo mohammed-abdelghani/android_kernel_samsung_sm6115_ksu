@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for its release tags.
 
+## [Unreleased]
+
+### Added
+
+- `same_magic()` in `kernel/module.c` now compares vermagic fields
+  (numeric kernel release, flags, arch) instead of returning 1
+  unconditionally; only an extra module-side `modversions` flag is
+  tolerated. Does not guarantee ABI compatibility - see README
+- KernelSU-Next version fallback pinned to upstream `legacy@aff55cb`
+  values: `ksuver=33337`, tag `v3.4.0-legacy` (the vendored tree has
+  no `.git`, so the git-derived version was previously reported as 1)
+
+### Changed
+
+- CI: `.config` check now also requires `CONFIG_KSU_SUSFS`,
+  `CONFIG_KALLSYMS_ALL` and `CONFIG_SECURITY_SELINUX`
+- CI: mkbootimg tools pinned to commit `d2bb0af5`; Clang tarball
+  SHA-256 verified before extraction; clang cache key bumped to v3
+- Docs: corrected vermagic safety claim, cache-key description and
+  boot.img nightly dates (20261227)
+
 ## [v1.0.0] - 2026-12-29
 
 First release. Custom kernel for Samsung SM6115 (bengal / LineageOS `gta4l`)
