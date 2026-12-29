@@ -1435,7 +1435,7 @@ static inline int same_magic(const char *amagic, const char *bmagic,
 {
 	char abuf[128], bbuf[128];
 	char *aflags[32], *bflags[32];
-	char *tok, *asave = NULL, *bsave = NULL;
+	char *tok, *ap, *bp;
 	const char *arel, *brel;
 	int na = 0, nb = 0, i;
 	size_t pos;
@@ -1446,8 +1446,10 @@ static inline int same_magic(const char *amagic, const char *bmagic,
 	strcpy(bbuf, bmagic);
 
 	/* first token is the kernel release; compare numeric version only */
-	arel = strtok_r(abuf, " ", &asave);
-	brel = strtok_r(bbuf, " ", &bsave);
+	ap = abuf;
+	bp = bbuf;
+	arel = strsep(&ap, " ");
+	brel = strsep(&bp, " ");
 	if (!arel || !brel)
 		return 0;
 	for (pos = 0; arel[pos] == brel[pos] &&
@@ -1458,12 +1460,11 @@ static inline int same_magic(const char *amagic, const char *bmagic,
 	    !(brel[pos] == '\0' || brel[pos] == '-'))
 		return 0;
 
-	while (na < 32 && (tok = strtok_r(NULL, " ", &asave)) != NULL)
+	while (na < 32 && (tok = strsep(&ap, " ")) != NULL)
 		aflags[na++] = tok;
-	while (nb < 32 && (tok = strtok_r(NULL, " ", &bsave)) != NULL)
+	while (nb < 32 && (tok = strsep(&bp, " ")) != NULL)
 		bflags[nb++] = tok;
-	if (na == 32 || nb == 32 ||
-	    strtok_r(NULL, " ", &asave) || strtok_r(NULL, " ", &bsave))
+	if (na == 32 || nb == 32 || strsep(&ap, " ") || strsep(&bp, " "))
 		return 0;
 
 	/* every kernel flag must be present in the module */
