@@ -8,6 +8,8 @@ for its release tags.
 
 ## [Unreleased]
 
+## [v1.0.1] - 2026-12-29
+
 ### Added
 
 - `same_magic()` in `kernel/module.c` now compares vermagic fields
@@ -79,4 +81,5 @@ LineageOS 24 nightly `20261227` boot image.
 - None observed within the tested scope (see release notes).
 
 [Unreleased]: https://github.com/mohammed-abdelghani/android_kernel_samsung_sm6115_ksu/commits/main
+[v1.0.1]: https://github.com/mohammed-abdelghani/android_kernel_samsung_sm6115_ksu/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/mohammed-abdelghani/android_kernel_samsung_sm6115_ksu/releases/tag/v1.0.0
