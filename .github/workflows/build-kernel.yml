@@ -87,7 +87,9 @@ jobs:
           make O="$KBUILD_OUTPUT" ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
           for sym in CONFIG_DRV_SAMSUNG CONFIG_TOUCHSCREEN_HIMAX_COMMON \
-                     CONFIG_KSU CONFIG_KSU_SYSCALL_TABLE_HOOK; do
+                     CONFIG_KSU CONFIG_KSU_SYSCALL_TABLE_HOOK \
+                     CONFIG_KALLSYMS_ALL CONFIG_SECURITY_SELINUX \
+                     CONFIG_KSU_SUSFS; do
             grep -q "^${sym}=y$" "$KBUILD_OUTPUT/.config" || {
               echo "ERROR: $sym is not enabled in .config" >&2
               exit 1
