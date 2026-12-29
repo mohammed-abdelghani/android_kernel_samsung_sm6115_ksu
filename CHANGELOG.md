@@ -30,7 +30,7 @@ LineageOS 24 nightly `20261227` boot image.
   `device_state`, `selinuxfsd` kthread name, pre-5.0
   `copy_to_kernel_nofault` fallback
 - GitHub Actions `build-kernel` workflow with toolchain + `out/`
-  caching (defconfig-hash keys, single fresh cache) and a
+  caching (commit-SHA keys with `kbuild-` restore fallback and single fresh cache pruning) and a
   `package-boot` job that repacks a stock LOS `boot.img`
 - Device-compat fixes: `MODVERSIONS=n` for vendor modules, vermagic
   check skip, `/proc/config.gz` readable by `root:system`, stock
