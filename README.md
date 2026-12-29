@@ -86,9 +86,23 @@ Vendor modules carry
 while our kernel release is `...-g<our-sha>` and lacks the
 `modversions` flag. With `MODVERSIONS=n`, `same_magic()` compares the
 full version string, so every module failed with `Exec format error`.
-`same_magic()` in `kernel/module.c` now returns 1 unconditionally in
-the `#else` (non-MODVERSIONS) branch. Vendor modules target the same
-4.19.325 kernel, so this is safe here.
+`same_magic()` in `kernel/module.c` no longer does a full string
+compare in the `#else` (non-MODVERSIONS) branch. It still verifies the
+fields that carry real compatibility meaning -- the numeric kernel
+release (`4.19.325`), the vermagic flags (`SMP preempt mod_unload
+...`) and the arch (`aarch64`) -- and tolerates only the
+module-side `modversions` flag and localversion suffix differences.
+Modules built for a different kernel version, arch or flag set are
+rejected with `ENOEXEC`.
+
+Residual risk: this check only rejects obvious mismatches (wrong
+kernel version, arch or flags). It does NOT guarantee ABI
+compatibility -- with `MODVERSIONS=n` there is no symbol-CRC checking,
+so a module that matches version/flags/arch but was built against a
+different kernel config can still load and crash. This is inherent to
+running stock vendor modules on a custom kernel; the config diff
+artifact (`config-diff-<sha>`) exists to keep our `.config` close to
+stock.
 
 ### `phys_from_virt` huge-page mappings (commit `3288478eb`)
 
@@ -148,7 +162,7 @@ manually, including boot image repacking:
 ```bash
 gh workflow run build-kernel.yml \
   -f defconfig="vendor/bengal-perf_defconfig vendor/gta4l-common.config" \
-  -f boot_image_url="https://mirrorbits.lineageos.org/full/gta4l/20261220/boot.img"
+  -f boot_image_url="https://mirrorbits.lineageos.org/full/gta4l/20261227/boot.img"
 ```
 
 `boot_image_url` enables the `package-boot` job: it downloads the stock

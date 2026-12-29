@@ -1410,9 +1410,75 @@ static inline int check_modstruct_version(const struct load_info *info,
 	return 1;
 }
 
+static inline bool ksu_vmagic_has(char *flags[], int count, const char *flag)
+{
+	int i;
+
+	for (i = 0; i < count; i++) {
+		if (!strcmp(flags[i], flag))
+			return true;
+	}
+	return false;
+}
+
+/*
+ * With CONFIG_MODVERSIONS=n a full strcmp of vermagic always fails for
+ * vendor modules: they were built with MODVERSIONS=y and a different
+ * localversion (-g<sha>). Compare only the fields that carry real
+ * compatibility meaning instead: the numeric kernel release, the
+ * vermagic flags and the arch. The only tolerated difference is the
+ * module-side 'modversions' flag - its CRCs are simply not checked,
+ * which is exactly what MODVERSIONS=n already implies.
+ */
 static inline int same_magic(const char *amagic, const char *bmagic,
 			     bool has_crcs)
 {
+	char abuf[128], bbuf[128];
+	char *aflags[32], *bflags[32];
+	char *tok, *ap, *bp;
+	const char *arel, *brel;
+	int na = 0, nb = 0, i;
+	size_t pos;
+
+	if (strlen(amagic) >= sizeof(abuf) || strlen(bmagic) >= sizeof(bbuf))
+		return 0;
+	strcpy(abuf, amagic);
+	strcpy(bbuf, bmagic);
+
+	/* first token is the kernel release; compare numeric version only */
+	ap = abuf;
+	bp = bbuf;
+	arel = strsep(&ap, " ");
+	brel = strsep(&bp, " ");
+	if (!arel || !brel)
+		return 0;
+	for (pos = 0; arel[pos] == brel[pos] &&
+	     ((arel[pos] >= '0' && arel[pos] <= '9') || arel[pos] == '.');
+	     pos++)
+		;
+	if (!(arel[pos] == '\0' || arel[pos] == '-') ||
+	    !(brel[pos] == '\0' || brel[pos] == '-'))
+		return 0;
+
+	while (na < 32 && (tok = strsep(&ap, " ")) != NULL)
+		aflags[na++] = tok;
+	while (nb < 32 && (tok = strsep(&bp, " ")) != NULL)
+		bflags[nb++] = tok;
+	if (na == 32 || nb == 32 || strsep(&ap, " ") || strsep(&bp, " "))
+		return 0;
+
+	/* every kernel flag must be present in the module */
+	for (i = 0; i < nb; i++) {
+		if (!ksu_vmagic_has(aflags, na, bflags[i]))
+			return 0;
+	}
+	/* the module may only add the 'modversions' flag */
+	for (i = 0; i < na; i++) {
+		if (!strcmp(aflags[i], "modversions"))
+			continue;
+		if (!ksu_vmagic_has(bflags, nb, aflags[i]))
+			return 0;
+	}
 	return 1;
 }
 #endif /* CONFIG_MODVERSIONS */
