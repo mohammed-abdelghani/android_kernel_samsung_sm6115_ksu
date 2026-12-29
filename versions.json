@@ -1,0 +1,47 @@
+{
+  "project": "android_kernel_samsung_sm6115_ksu",
+  "version": "v1.0.0",
+  "release_date": "2026-12-29",
+  "device": {
+    "name": "Samsung Galaxy Tab A7 10.4 (2020) Wi-Fi/LTE",
+    "codename": "gta4l",
+    "soc": "Qualcomm SM6115 (Snapdragon 662)",
+    "kernel_base": "android-linux-4.19.325",
+    "arch": "arm64"
+  },
+  "base_image": {
+    "rom": "LineageOS 24.0 nightly",
+    "nightly": "20261227",
+    "boot_image_url": "https://mirrorbits.lineageos.org/full/gta4l/20261227/boot.img"
+  },
+  "components": {
+    "kernelsu_next": {
+      "version": "v3.4.2",
+      "ref": "legacy@aff55cb",
+      "uapi": 7,
+      "hook_mode": "syscall_table"
+    },
+    "susfs_kernel": "v2.4.0",
+    "susfs4ksu_module": "v1.5.2+_R28",
+    "manager_apk": "KernelSU_Next_v3.4.2_33355-release.apk"
+  },
+  "artifact": {
+    "file": "android_kernel_samsung_sm6115_ksu-v1.0.0-gta4l-los20261227-boot.img",
+    "source": "GitHub Actions run 52427423258 (build-kernel package-boot job)",
+    "sha256": "ae8e285e99233217613e58b4ab94ece5af4d854ec4f76715a077cb41409d4764"
+  },
+  "tested_on_device": {
+    "date": "2026-12-29",
+    "items": [
+      "boot",
+      "root",
+      "SUSFS",
+      "Wi-Fi",
+      "network",
+      "camera",
+      "audio",
+      "fingerprint",
+      "charging"
+    ]
+  }
+}

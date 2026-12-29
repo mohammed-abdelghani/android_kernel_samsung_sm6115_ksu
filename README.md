@@ -12,7 +12,8 @@ support, plus device-compatibility fixes required to run the
 LineageOS vendor modules.
 
 - **Kernel:** Android Linux 4.19.325, arm64, LLVM/Clang 12
-- **Root:** KernelSU-Next legacy line, UAPI v4, syscall-table hook
+- **Root:** KernelSU-Next `legacy` @ `aff55cb` (v3.4.2 line,
+  UAPI 7), syscall-table hook
 - **Hiding:** SUSFS v2.4.0 (sus_path, sus_mount, sus_kstat, uname
   spoof, cmdline/bootconfig spoof, open redirect, sus_map, symbol
   hiding)
@@ -180,12 +181,12 @@ Outputs: `out/arch/arm64/boot/Image{,.gz,-dtb}`, `*.dtb`/`*.dtbo`,
 
 The kernel alone does nothing visible; KernelSU-Next needs its
 userspace components. All files below were tested with KernelSU-Next
-v3.4.0 and SUSFS module v1.5.2-R28.
+v3.4.2 and SUSFS module v1.5.2-R28.
 
 ### 1. `ksud` daemon binary
 
 Download `ksud-aarch64-linux-android` from the KernelSU-Next release
-matching the kernel line (v3.4.0 used here), then:
+matching the kernel line (v3.4.2 used here), then:
 
 ```bash
 adb root && adb wait-for-device
@@ -199,7 +200,7 @@ and `sys.boot_completed=1`. No manual start is needed after reboot.
 
 ### 2. KernelSU-Next Manager APK
 
-Install `KernelSU_Next_v3.4.0_*-release.apk` with `adb install`.
+Install `KernelSU_Next_v3.4.2_*-release.apk` with `adb install`.
 Open it once; it should report KernelSU working. Root is granted
 per-app from the Superuser tab (default deny).
 
